@@ -1,10 +1,8 @@
 import { Router } from 'express';
-import { Op, fn, col } from 'sequelize';
-import Job from '../models/Job';
-import Contract from '../models/Contract';
-import Profile from '../models/Profile';
+import AdminService from '../services/admin.service';
 
 const router = Router();
+const adminService = new AdminService();
 
 // GET /admin/best-profession?start=<date>&end=<date>
 router.get('/best-profession', async (req, res) => {
@@ -21,44 +19,26 @@ router.get('/best-profession', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid date format' });
   }
 
-  const results = await Job.findAll({
-    attributes: [[fn('SUM', col('price')), 'totalEarned']],
-    where: {
-      paid: true,
-      paymentDate: {
-        [Op.between]: [startDate, endDate],
-      },
-    },
-    include: [
-      {
-        model: Contract,
-        as: 'Contract',
-        attributes: [],
-        include: [
-          {
-            model: Profile,
-            as: 'Contractor',
-            attributes: ['profession'],
-          },
-        ],
-      },
-    ],
-    group: ['Contract.Contractor.profession'],
-    order: [[fn('SUM', col('price')), 'DESC']],
-    raw: true,
-  });
+  try {
+    const best = await adminService.getBestProfession(startDate, endDate);
 
-  if (!results.length) {
-    return res.status(404).json({ success: false, message: 'No paid jobs in given period' });
+    if (!best) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'No paid jobs in given period' });
+    }
+
+    return res.json({
+      success: true,
+      profession: best.profession,
+      totalEarned: best.totalEarned,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Failed to fetch best profession',
+    });
   }
-
-  const best = results[0] as any;
-
-  return res.json({
-    success: true,
-    profession: best['Contract.Contractor.profession'],
-    totalEarned: best.totalEarned,
-  });
 });
 
 export default router;

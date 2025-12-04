@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { getProfile, ProfileRequest } from '../middleware/getProfile';
-import Contract from '../models/Contract';
+import ContractService from '../services/contract.service';
 
 const router = Router();
+const contractService = new ContractService();
 
 // GET /contracts/:id - only if belongs to calling profile
 router.get('/:id', getProfile, async (req: ProfileRequest, res) => {
@@ -13,34 +14,35 @@ router.get('/:id', getProfile, async (req: ProfileRequest, res) => {
 
   const profile = req.profile!;
 
-  const contract = await Contract.findOne({
-    where: {
-      id,
-    },
-  });
+  try {
+    const contract = await contractService.getContractForProfile(id, profile.id);
 
-  if (!contract || (contract.ClientId !== profile.id && contract.ContractorId !== profile.id)) {
-    return res.status(404).json({ success: false, message: 'Contract not found' });
+    if (!contract) {
+      return res.status(404).json({ success: false, message: 'Contract not found' });
+    }
+
+    return res.json(contract);
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Failed to fetch contract',
+    });
   }
-
-  return res.json(contract);
 });
 
 // GET /contracts - non-terminated contracts for calling profile
 router.get('/', getProfile, async (req: ProfileRequest, res) => {
   const profile = req.profile!;
 
-  const contracts = await Contract.findAll({
-    where: {
-      status: ['new', 'in_progress'],
-    } as any,
-  });
-
-  const filtered = contracts.filter(
-    (c) => c.ClientId === profile.id || c.ContractorId === profile.id
-  );
-
-  return res.json(filtered);
+  try {
+    const contracts = await contractService.listNonTerminatedForProfile(profile.id);
+    return res.json(contracts);
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Failed to fetch contracts',
+    });
+  }
 });
 
 export default router;
