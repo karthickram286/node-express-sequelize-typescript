@@ -1,7 +1,9 @@
 import express, { Request, Response, NextFunction } from 'express';
 import sequelize from './config/database';
-import User from './models/User';
-import userRoutes from './routes/user.routes';
+import contractRoutes from './routes/contract.routes';
+import jobRoutes from './routes/job.routes';
+import balanceRoutes from './routes/balance.routes';
+import adminRoutes from './routes/admin.routes';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -9,7 +11,10 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use('/api/users', userRoutes);
+app.use('/contracts', contractRoutes);
+app.use('/jobs', jobRoutes);
+app.use('/balances', balanceRoutes);
+app.use('/admin', adminRoutes);
 
 app.get('/health', (req: Request, res: Response) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -43,4 +48,3 @@ const startServer = async () => {
 startServer();
 
 export default app;
-
